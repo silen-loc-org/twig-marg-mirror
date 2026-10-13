@@ -13,10 +13,10 @@ cargo build --release --manifest-path /path/to/marg/Cargo.toml
 From the root of the project to audit, run the built executable with no arguments:
 
 ```sh
-/path/to/marg/target/release/margaret
+/path/to/marg/target/release/marg
 ```
 
-The command has no subcommands, flags, configuration files, network access, or third-party crate dependencies. Unexpected arguments are rejected with exit code 2. Fatal discovery or report-write errors exit nonzero; unreadable individual source files are listed as warnings and the remaining files are still analyzed.
+The executable is named `marg` and has no subcommands, flags, configuration files, network access, or third-party crate dependencies. Unexpected arguments are rejected with exit code 2. Fatal discovery or report-write errors exit nonzero; unreadable individual source files are listed as warnings and the remaining files are still analyzed.
 
 ## Report
 

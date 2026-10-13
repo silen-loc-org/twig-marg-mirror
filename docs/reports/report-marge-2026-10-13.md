@@ -7,8 +7,8 @@ Audit date (UTC): 2026-10-13
 - Rust source files discovered: 7
 - Files measured: 7
 - Files skipped with read warnings: 0
-- Total source size: 61393 bytes
-- Total physical lines: 1848
+- Total source size: 61424 bytes
+- Total physical lines: 1849
 - Functions analyzed: 79
 - Average estimated function complexity: 4.1
 - Maximum estimated function complexity: 21
@@ -28,10 +28,10 @@ Audit date (UTC): 2026-10-13
 | --- | ---: | ---: | --- |
 | `src/analyze.rs` | 20271 | 617 | Large file |
 | `src/lexer.rs` | 11128 | 360 | — |
-| `tests/cli.rs` | 11901 | 314 | — |
+| `tests/cli.rs` | 11936 | 315 | — |
 | `src/report.rs` | 10147 | 273 | — |
 | `src/lib.rs` | 4157 | 158 | — |
-| `src/main.rs` | 2315 | 75 | — |
+| `src/main.rs` | 2311 | 75 | — |
 | `src/discover.rs` | 1474 | 51 | — |
 
 ## Function complexity ranking

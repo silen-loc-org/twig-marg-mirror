@@ -24,11 +24,11 @@ impl TempProject {
     }
 
     fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_margaret"))
+        Command::new(env!("CARGO_BIN_EXE_marg"))
             .args(args)
             .current_dir(self.path())
             .output()
-            .expect("Margaret should start")
+            .expect("marg should start")
     }
 
     fn write_source(&self, relative_path: &str, contents: &str) {
@@ -309,6 +309,7 @@ fn cli_rejects_unexpected_arguments() {
 
     assert_eq!(output.status.code(), Some(2));
     let stderr = String::from_utf8(output.stderr).expect("stderr should be UTF-8");
+    assert!(stderr.starts_with("marg: "));
     assert!(stderr.contains("this command takes no arguments"));
     assert!(!project.path().join("docs/reports").exists());
 }

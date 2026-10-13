@@ -7,7 +7,7 @@ use margaret::report::{render_summary, write_report};
 
 fn main() {
     if let Err((exit_code, message)) = run() {
-        eprintln!("margaret: {message}");
+        eprintln!("marg: {message}");
         process::exit(exit_code);
     }
 }
