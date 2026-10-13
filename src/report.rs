@@ -2,11 +2,21 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::{
-    AuditError, AuditReport, FileMetric, FunctionMetric, LintAttributeKind, COMPLEXITY_THRESHOLD,
-    LARGE_FILE_LINE_THRESHOLD,
+    AuditError, AuditReport, FileMetric, FunctionMetric, SuppressionMechanism,
+    COMPLEXITY_THRESHOLD, LARGE_FILE_LINE_THRESHOLD,
 };
 
 pub fn render_markdown(report: &AuditReport) -> String {
+    let mut markdown = render_project_summary(report);
+    append_file_inventory(report, &mut markdown);
+    append_function_ranking(report, &mut markdown);
+    append_suppression_findings(report, &mut markdown);
+    append_underscore_bindings(report, &mut markdown);
+    append_scan_warnings(report, &mut markdown);
+    markdown
+}
+
+fn render_project_summary(report: &AuditReport) -> String {
     let total_bytes: u64 = report.files.iter().map(|file| file.bytes).sum();
     let total_lines: usize = report.files.iter().map(|file| file.physical_lines).sum();
     let complexity_total: usize = report
@@ -37,25 +47,11 @@ pub fn render_markdown(report: &AuditReport) -> String {
         .iter()
         .filter(|file| file.physical_lines > LARGE_FILE_LINE_THRESHOLD)
         .count();
-    let mut files: Vec<&FileMetric> = report.files.iter().collect();
-    files.sort_by(|left, right| {
-        right
-            .physical_lines
-            .cmp(&left.physical_lines)
-            .then_with(|| right.bytes.cmp(&left.bytes))
-            .then_with(|| left.path.cmp(&right.path))
-    });
-    let mut functions: Vec<&FunctionMetric> = report.functions.iter().collect();
-    functions.sort_by(|left, right| {
-        right
-            .estimated_complexity
-            .cmp(&left.estimated_complexity)
-            .then_with(|| left.path.cmp(&right.path))
-            .then_with(|| left.line.cmp(&right.line))
-    });
+    let audit_status = audit_status(report);
 
-    let mut markdown = format!(
+    format!(
         "## Project summary\n\n\
+         - Audit status: **{audit_status}**\n\
          - Rust source files discovered: {}\n\
          - Files measured: {}\n\
          - Files skipped with read warnings: {}\n\
@@ -66,14 +62,11 @@ pub fn render_markdown(report: &AuditReport) -> String {
          - Maximum estimated function complexity: {}\n\
          - Complexity review hotspots (>= {COMPLEXITY_THRESHOLD}): {complexity_hotspots}\n\
          - Large-file review hotspots (> {LARGE_FILE_LINE_THRESHOLD} physical lines): {large_files}\n\
-         - Allowed/expected lint attributes: {}\n\
+         - Hard-blocking lint suppressions: {}\n\
          - Likely unused underscore-prefixed bindings: {}\n\n\
          ## Review thresholds\n\n\
          - Function hotspot: estimated complexity of {COMPLEXITY_THRESHOLD} or higher.\n\
-         - Large file: more than {LARGE_FILE_LINE_THRESHOLD} physical lines.\n\n\
-         ## Rust source file inventory\n\n\
-         | File | Bytes | Physical lines | Review status |\n\
-         | --- | ---: | ---: | --- |\n",
+         - Large file: more than {LARGE_FILE_LINE_THRESHOLD} physical lines.\n\n",
         report.discovered_source_count,
         report.files.len(),
         report.warnings.len(),
@@ -81,28 +74,54 @@ pub fn render_markdown(report: &AuditReport) -> String {
         maximum_complexity.map_or_else(|| "n/a".to_owned(), |value| value.to_string()),
         report.lint_suppressions.len(),
         likely_unused_binding_count(report)
-    );
+    )
+}
 
+fn append_file_inventory(report: &AuditReport, markdown: &mut String) {
+    markdown.push_str(
+        "## Rust source file inventory\n\n\
+         | File | Bytes | Physical lines | Review status |\n\
+         | --- | ---: | ---: | --- |\n",
+    );
+    let mut files: Vec<&FileMetric> = report.files.iter().collect();
+    files.sort_by(|left, right| {
+        right
+            .physical_lines
+            .cmp(&left.physical_lines)
+            .then_with(|| right.bytes.cmp(&left.bytes))
+            .then_with(|| left.path.cmp(&right.path))
+    });
     if files.is_empty() {
         markdown.push_str("| _No readable Rust source files found_ | 0 | 0 | — |\n");
-    } else {
-        for file in files {
-            let status = if file.physical_lines > LARGE_FILE_LINE_THRESHOLD {
-                "Large file"
-            } else {
-                "—"
-            };
-            markdown.push_str(&format!(
-                "| `{}` | {} | {} | {} |\n",
-                markdown_path(&file.path),
-                file.bytes,
-                file.physical_lines,
-                status
-            ));
-        }
+        return;
     }
 
+    for file in files {
+        let status = if file.physical_lines > LARGE_FILE_LINE_THRESHOLD {
+            "Large file"
+        } else {
+            "—"
+        };
+        markdown.push_str(&format!(
+            "| `{}` | {} | {} | {} |\n",
+            markdown_path(&file.path),
+            file.bytes,
+            file.physical_lines,
+            status
+        ));
+    }
+}
+
+fn append_function_ranking(report: &AuditReport, markdown: &mut String) {
     markdown.push_str("\n## Function complexity ranking\n\n");
+    let mut functions: Vec<&FunctionMetric> = report.functions.iter().collect();
+    functions.sort_by(|left, right| {
+        right
+            .estimated_complexity
+            .cmp(&left.estimated_complexity)
+            .then_with(|| left.path.cmp(&right.path))
+            .then_with(|| left.line.cmp(&right.line))
+    });
     if functions.is_empty() {
         markdown.push_str("_No function bodies found._\n");
     } else {
@@ -125,33 +144,44 @@ pub fn render_markdown(report: &AuditReport) -> String {
             ));
         }
     }
+    markdown.push_str("\n> Complexity is a lexical estimate: start at 1 per function, add 1 for each `if`, loop, `&&`, `||`, and `?`, and add one for each `match` arm after the first. Use it to find functions worth simplifying; do not mechanically minimize totals or split clear code into unnecessary helpers. Macros are not expanded; decision-like tokens inside invocations may be counted lexically. Syntax edge cases can make these values differ from AST-based tools.\n");
+}
 
-    markdown.push_str("\n> Complexity is a lexical estimate: start at 1 per function, add 1 for each `if`, loop, `&&`, `||`, and `?`, and add one for each `match` arm after the first. Macros are not expanded; decision-like tokens inside invocations may be counted lexically. Syntax edge cases can make these values differ from AST-based tools.\n");
-
-    markdown.push_str("\n## Allowed or expected lint attributes\n\n");
+fn append_suppression_findings(report: &AuditReport, markdown: &mut String) {
+    markdown.push_str("\n## Hard-blocking lint suppressions\n\n");
     if report.lint_suppressions.is_empty() {
-        markdown.push_str("_No literal `allow` or `expect` lint attributes found._\n");
-    } else {
-        markdown.push_str("| File | Line | Attribute | Lint names |\n| --- | ---: | --- | --- |\n");
-        for finding in &report.lint_suppressions {
-            let kind = match finding.kind {
-                LintAttributeKind::Allow => "allow",
-                LintAttributeKind::Expect => "expect",
-            };
-            markdown.push_str(&format!(
-                "| `{}` | {} | `{kind}` | {} |\n",
-                markdown_path(&finding.path),
-                finding.line,
-                finding
-                    .lint_names
-                    .iter()
-                    .map(|name| format!("`{}`", name.replace('|', "\\|")))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ));
-        }
+        markdown.push_str("_No supported lint-suppression mechanisms found._\n");
+        return;
     }
 
+    markdown.push_str(
+        "| File or setting | Line | Mechanism | Lint names | Detail |\n| --- | ---: | --- | --- | --- |\n",
+    );
+    for finding in &report.lint_suppressions {
+        let mechanism = match finding.mechanism {
+            SuppressionMechanism::RustAllowAttribute => "Rust `allow` attribute",
+            SuppressionMechanism::RustExpectAttribute => "Rust `expect` attribute",
+            SuppressionMechanism::CargoLintLevel => "Cargo lint level",
+            SuppressionMechanism::RustCompilerFlag => "Rust compiler flag",
+        };
+        markdown.push_str(&format!(
+            "| `{}` | {} | {mechanism} | {} | {} |\n",
+            markdown_path(&finding.path),
+            finding
+                .line
+                .map_or_else(|| "—".to_owned(), |line| line.to_string()),
+            finding
+                .lint_names
+                .iter()
+                .map(|name| format!("`{}`", name.replace('|', "\\|")))
+                .collect::<Vec<_>>()
+                .join(", "),
+            finding.detail.replace('|', "\\|")
+        ));
+    }
+}
+
+fn append_underscore_bindings(report: &AuditReport, markdown: &mut String) {
     markdown.push_str("\n## Underscore-prefixed binding candidates\n\n");
     if report.underscore_bindings.is_empty() {
         markdown.push_str(
@@ -182,7 +212,9 @@ pub fn render_markdown(report: &AuditReport) -> String {
     markdown.push_str(
         "\n> Underscore-prefixed names are lexical candidates, not compiler diagnostics. A name seen once in its function is marked likely unused; shadowing, macros, and complex Rust patterns can affect the result.\n",
     );
+}
 
+fn append_scan_warnings(report: &AuditReport, markdown: &mut String) {
     if !report.warnings.is_empty() {
         markdown.push_str("\n## Scan warnings\n\n");
         for warning in &report.warnings {
@@ -193,8 +225,6 @@ pub fn render_markdown(report: &AuditReport) -> String {
             ));
         }
     }
-
-    markdown
 }
 
 pub fn render_summary(report: &AuditReport, report_path: &Path) -> String {
@@ -212,13 +242,15 @@ pub fn render_summary(report: &AuditReport, report_path: &Path) -> String {
         .count();
     format!(
         "Margaret audit completed.\n\
+         Audit status: {}\n\
          Rust source files discovered: {} ({} measured, {} skipped)\n\
          Source size: {total_bytes} bytes across {total_lines} physical lines\n\
          Functions analyzed: {} ({} complexity hotspots)\n\
          Large-file review hotspots: {large_files}\n\
-         Allowed/expected lint attributes: {}\n\
+         Hard-blocking lint suppressions: {}\n\
          Likely unused underscore-prefixed bindings: {}\n\
          Detailed report: {}",
+        audit_status(report),
         report.discovered_source_count,
         report.files.len(),
         report.warnings.len(),
@@ -228,6 +260,16 @@ pub fn render_summary(report: &AuditReport, report_path: &Path) -> String {
         likely_unused_binding_count(report),
         markdown_path(report_path)
     )
+}
+
+fn audit_status(report: &AuditReport) -> &'static str {
+    if !report.lint_suppressions.is_empty() {
+        "BLOCKED"
+    } else if !report.warnings.is_empty() {
+        "INCOMPLETE"
+    } else {
+        "CLEAR"
+    }
 }
 
 pub fn write_report(

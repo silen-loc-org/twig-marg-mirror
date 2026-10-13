@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::lexer::{tokenize, Token, TokenKind};
 use crate::{
-    physical_line_count, FileMetric, FunctionMetric, LintAttributeKind, LintSuppression,
+    physical_line_count, FileMetric, FunctionMetric, LintSuppression, SuppressionMechanism,
     UnderscoreBinding,
 };
 
@@ -96,13 +96,14 @@ fn find_lint_suppressions(path: &Path, tokens: &[Token]) -> Vec<LintSuppression>
             if !lint_names.is_empty() {
                 suppressions.push(LintSuppression {
                     path: path.to_path_buf(),
-                    line: tokens[index].line,
-                    kind: if tokens[attribute_index].text == "allow" {
-                        LintAttributeKind::Allow
+                    line: Some(tokens[index].line),
+                    mechanism: if tokens[attribute_index].text == "allow" {
+                        SuppressionMechanism::RustAllowAttribute
                     } else {
-                        LintAttributeKind::Expect
+                        SuppressionMechanism::RustExpectAttribute
                     },
                     lint_names,
+                    detail: format!("Rust {} attribute", tokens[attribute_index].text),
                 });
             }
             attribute_index = close_paren + 1;
@@ -529,7 +530,7 @@ mod tests {
     use std::path::Path;
 
     use super::analyze_source;
-    use crate::LintAttributeKind;
+    use crate::SuppressionMechanism;
 
     #[test]
     fn lint_attributes_report_allow_expect_and_cfg_attr() {
@@ -540,22 +541,25 @@ mod tests {
         let analysis = analyze_source(Path::new("src/lib.rs"), source);
 
         assert_eq!(analysis.lint_suppressions.len(), 3);
-        assert_eq!(analysis.lint_suppressions[0].kind, LintAttributeKind::Allow);
+        assert_eq!(
+            analysis.lint_suppressions[0].mechanism,
+            SuppressionMechanism::RustAllowAttribute
+        );
         assert_eq!(
             analysis.lint_suppressions[0].lint_names,
             ["clippy::unwrap_used"]
         );
-        assert_eq!(analysis.lint_suppressions[0].line, 1);
+        assert_eq!(analysis.lint_suppressions[0].line, Some(1));
         assert_eq!(
-            analysis.lint_suppressions[1].kind,
-            LintAttributeKind::Expect
+            analysis.lint_suppressions[1].mechanism,
+            SuppressionMechanism::RustExpectAttribute
         );
         assert_eq!(analysis.lint_suppressions[1].lint_names, ["dead_code"]);
         assert_eq!(
             analysis.lint_suppressions[2].lint_names,
             ["clippy::pedantic", "unused_variables"]
         );
-        assert_eq!(analysis.lint_suppressions[2].line, 3);
+        assert_eq!(analysis.lint_suppressions[2].line, Some(3));
     }
 
     #[test]

@@ -126,7 +126,8 @@ fn conditional() {}
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).expect("stdout should be UTF-8");
-    assert!(stdout.contains("Allowed/expected lint attributes: 3"));
+    assert!(stdout.contains("Audit status: BLOCKED"));
+    assert!(stdout.contains("Hard-blocking lint suppressions: 3"));
     assert!(
         stdout.contains("Likely unused underscore-prefixed bindings: 2"),
         "unexpected CLI summary: {stdout}"
@@ -312,4 +313,17 @@ fn cli_rejects_unexpected_arguments() {
     assert!(stderr.starts_with("marg: "));
     assert!(stderr.contains("this command takes no arguments"));
     assert!(!project.path().join("docs/reports").exists());
+}
+
+#[test]
+fn workspace_contains_no_lint_suppression_attributes_or_levels() {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR"));
+
+    let report = audit_project(workspace).expect("Margaret workspace should be auditable");
+
+    assert!(
+        report.lint_suppressions.is_empty(),
+        "Margaret must not silence lints: {:#?}",
+        report.lint_suppressions
+    );
 }

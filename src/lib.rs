@@ -2,10 +2,13 @@ use std::error::Error;
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 mod analyze;
+mod config;
 mod discover;
 mod lexer;
+pub mod mcp;
 pub mod report;
 
 pub const COMPLEXITY_THRESHOLD: usize = 10;
@@ -43,17 +46,20 @@ pub struct ScanWarning {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LintAttributeKind {
-    Allow,
-    Expect,
+pub enum SuppressionMechanism {
+    RustAllowAttribute,
+    RustExpectAttribute,
+    CargoLintLevel,
+    RustCompilerFlag,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LintSuppression {
     pub path: PathBuf,
-    pub line: usize,
-    pub kind: LintAttributeKind,
+    pub line: Option<usize>,
+    pub mechanism: SuppressionMechanism,
     pub lint_names: Vec<String>,
+    pub detail: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,7 +138,40 @@ pub fn audit_project(root: &Path) -> Result<AuditReport, AuditError> {
         }
     }
 
+    let config_analysis = config::analyze_project_config(root)?;
+    report
+        .lint_suppressions
+        .extend(config_analysis.suppressions);
+    report.warnings.extend(config_analysis.warnings);
+
     Ok(report)
+}
+
+pub fn utc_date() -> Result<String, String> {
+    let duration = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| error.to_string())?;
+    Ok(utc_date_from_epoch_days(duration.as_secs() / 86_400))
+}
+
+fn utc_date_from_epoch_days(epoch_days: u64) -> String {
+    let shifted_days = epoch_days as i64 + 719_468;
+    let era = (if shifted_days >= 0 {
+        shifted_days
+    } else {
+        shifted_days - 146_096
+    }) / 146_097;
+    let day_of_era = shifted_days - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let mut year = year_of_era + era * 400;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_prime = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
+    let month = month_prime + if month_prime < 10 { 3 } else { -9 };
+    year += i64::from(month <= 2);
+
+    format!("{year:04}-{month:02}-{day:02}")
 }
 
 pub(crate) fn physical_line_count(source: &str) -> usize {
@@ -146,7 +185,7 @@ pub(crate) fn physical_line_count(source: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::physical_line_count;
+    use super::{physical_line_count, utc_date_from_epoch_days};
 
     #[test]
     fn physical_lines_count_newlines_and_final_unterminated_line() {
@@ -154,5 +193,15 @@ mod tests {
         assert_eq!(physical_line_count("\n"), 1);
         assert_eq!(physical_line_count("first\nsecond\n"), 2);
         assert_eq!(physical_line_count("first\nsecond"), 2);
+    }
+
+    #[test]
+    fn utc_date_formats_epoch_day() {
+        assert_eq!(utc_date_from_epoch_days(0), "1970-01-01");
+    }
+
+    #[test]
+    fn utc_date_handles_leap_day() {
+        assert_eq!(utc_date_from_epoch_days(11_016), "2000-02-29");
     }
 }
