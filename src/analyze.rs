@@ -201,13 +201,7 @@ fn estimate_complexity(
         if is_control_flow || is_branch_operator {
             complexity += 1;
         }
-    }
-
-    for index in function.body_open + 1..function.body_close {
-        if inside_nested_function(index, function, functions)
-            || tokens[index].kind != TokenKind::Identifier
-            || tokens[index].text != "match"
-        {
+        if tokens[index].kind != TokenKind::Identifier || tokens[index].text != "match" {
             continue;
         }
         if let Some(open) = find_match_body_open(tokens, index + 1, function.body_close) {
@@ -617,5 +611,28 @@ mod tests {
         let near_threshold_source = source.replace("loop { break; }\n", "");
         let near_threshold = analyze_source(Path::new("src/lib.rs"), &near_threshold_source);
         assert_eq!(near_threshold.functions[0].estimated_complexity, 9);
+    }
+
+    #[test]
+    fn complexity_excludes_nested_function_bodies() {
+        let source = "fn outer() {\n\
+                          fn inner() { if left && right {} match value { Some(_) => {}, None => {} } }\n\
+                          if ready {}\n\
+                      }\n";
+        let analysis = analyze_source(Path::new("src/lib.rs"), source);
+
+        let outer = analysis
+            .functions
+            .iter()
+            .find(|function| function.name == "outer")
+            .unwrap();
+        let inner = analysis
+            .functions
+            .iter()
+            .find(|function| function.name == "inner")
+            .unwrap();
+
+        assert_eq!(outer.estimated_complexity, 2);
+        assert_eq!(inner.estimated_complexity, 4);
     }
 }

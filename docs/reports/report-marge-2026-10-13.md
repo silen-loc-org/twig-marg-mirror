@@ -8,10 +8,10 @@ Audit date (UTC): 2026-10-13
 - Rust source files discovered: 10
 - Files measured: 10
 - Files skipped with read warnings: 0
-- Total source size: 103492 bytes
-- Total physical lines: 3099
-- Functions analyzed: 140
-- Average estimated function complexity: 3.3
+- Total source size: 104098 bytes
+- Total physical lines: 3116
+- Functions analyzed: 141
+- Average estimated function complexity: 3.2
 - Maximum estimated function complexity: 17
 - Complexity review hotspots (>= 10): 11
 - Large-file review hotspots (> 500 physical lines): 1
@@ -27,7 +27,7 @@ Audit date (UTC): 2026-10-13
 
 | File | Bytes | Physical lines | Review status |
 | --- | ---: | ---: | --- |
-| `src/analyze.rs` | 20496 | 621 | Large file |
+| `src/analyze.rs` | 21102 | 638 | Large file |
 | `tests/mcp.rs` | 14885 | 439 | — |
 | `src/config.rs` | 14422 | 438 | — |
 | `src/lexer.rs` | 11128 | 360 | — |
@@ -42,23 +42,23 @@ Audit date (UTC): 2026-10-13
 
 | File | Line | Function | Estimated complexity | Review status |
 | --- | ---: | --- | ---: | --- |
-| `src/analyze.rs` | 308 | `find_function_body` | 17 | Review hotspot |
-| `src/analyze.rs` | 223 | `find_match_body_open` | 16 | Review hotspot |
-| `src/analyze.rs` | 460 | `split_top_level_commas` | 16 | Review hotspot |
-| `src/analyze.rs` | 186 | `estimate_complexity` | 14 | Review hotspot |
+| `src/analyze.rs` | 302 | `find_function_body` | 17 | Review hotspot |
+| `src/analyze.rs` | 217 | `find_match_body_open` | 16 | Review hotspot |
+| `src/analyze.rs` | 454 | `split_top_level_commas` | 16 | Review hotspot |
 | `src/lexer.rs` | 39 | `run` | 13 | Review hotspot |
 | `src/analyze.rs` | 52 | `find_lint_suppressions` | 12 | Review hotspot |
-| `src/analyze.rs` | 259 | `count_match_arms` | 12 | Review hotspot |
-| `src/analyze.rs` | 344 | `find_underscore_bindings` | 11 | Review hotspot |
+| `src/analyze.rs` | 186 | `estimate_complexity` | 12 | Review hotspot |
+| `src/analyze.rs` | 253 | `count_match_arms` | 12 | Review hotspot |
+| `src/analyze.rs` | 338 | `find_underscore_bindings` | 11 | Review hotspot |
 | `src/discover.rs` | 28 | `walk_directory` | 11 | Review hotspot |
 | `src/lexer.rs` | 216 | `has_character_literal_end` | 11 | Review hotspot |
-| `src/analyze.rs` | 290 | `find_parameter_open` | 10 | Review hotspot |
+| `src/analyze.rs` | 284 | `find_parameter_open` | 10 | Review hotspot |
 | `src/config.rs` | 13 | `analyze_project_config` | 9 | — |
 | `src/analyze.rs` | 118 | `parse_lint_names` | 8 | — |
-| `src/analyze.rs` | 501 | `matching_delimiter` | 8 | — |
+| `src/analyze.rs` | 495 | `matching_delimiter` | 8 | — |
 | `src/config.rs` | 90 | `collect_allowed_lint_levels` | 8 | — |
 | `src/config.rs` | 178 | `analyze_flag_table` | 8 | — |
-| `src/analyze.rs` | 396 | `simple_let_binding` | 7 | — |
+| `src/analyze.rs` | 390 | `simple_let_binding` | 7 | — |
 | `src/config.rs` | 142 | `analyze_cargo_config` | 7 | — |
 | `src/lexer.rs` | 270 | `read_punctuation` | 7 | — |
 | `src/report.rs` | 150 | `append_suppression_findings` | 7 | — |
@@ -75,8 +75,8 @@ Audit date (UTC): 2026-10-13
 | `src/lib.rs` | 115 | `audit_project` | 5 | — |
 | `src/main.rs` | 28 | `run_cli` | 5 | — |
 | `src/mcp.rs` | 23 | `audit_project` | 5 | — |
-| `src/analyze.rs` | 383 | `simple_parameter_name` | 4 | — |
-| `src/analyze.rs` | 447 | `inside_nested_function` | 4 | — |
+| `src/analyze.rs` | 377 | `simple_parameter_name` | 4 | — |
+| `src/analyze.rs` | 441 | `inside_nested_function` | 4 | — |
 | `src/config.rs` | 67 | `analyze_manifest` | 4 | — |
 | `src/lexer.rs` | 259 | `read_number` | 4 | — |
 | `src/main.rs` | 14 | `run` | 4 | — |
@@ -84,8 +84,8 @@ Audit date (UTC): 2026-10-13
 | `src/mcp.rs` | 165 | `suppression_result` | 4 | — |
 | `src/report.rs` | 184 | `append_underscore_bindings` | 4 | — |
 | `tests/mcp.rs` | 368 | `run_mcp_with_environment` | 4 | — |
-| `src/analyze.rs` | 415 | `is_underscore_identifier` | 3 | — |
-| `src/analyze.rs` | 421 | `make_binding` | 3 | — |
+| `src/analyze.rs` | 409 | `is_underscore_identifier` | 3 | — |
+| `src/analyze.rs` | 415 | `make_binding` | 3 | — |
 | `src/config.rs` | 231 | `parse_rust_flags` | 3 | — |
 | `src/config.rs` | 250 | `parse_rust_flag_at` | 3 | — |
 | `src/config.rs` | 255 | `parse_separated_rust_flag` | 3 | — |
@@ -98,7 +98,7 @@ Audit date (UTC): 2026-10-13
 | `src/report.rs` | 265 | `audit_status` | 3 | — |
 | `src/report.rs` | 275 | `write_report` | 3 | — |
 | `tests/mcp.rs` | 121 | `response` | 3 | — |
-| `src/analyze.rs` | 522 | `is_punctuation` | 2 | — |
+| `src/analyze.rs` | 516 | `is_punctuation` | 2 | — |
 | `src/discover.rs` | 21 | `discover_files` | 2 | — |
 | `src/lexer.rs` | 87 | `advance` | 2 | — |
 | `src/lexer.rs` | 108 | `push_punctuation` | 2 | — |
@@ -111,9 +111,10 @@ Audit date (UTC): 2026-10-13
 | `tests/mcp.rs` | 98 | `finish` | 2 | — |
 | `tests/mcp.rs` | 140 | `drop` | 2 | — |
 | `src/analyze.rs` | 25 | `analyze_source` | 1 | — |
-| `src/analyze.rs` | 536 | `lint_attributes_report_allow_expect_and_cfg_attr` | 1 | — |
-| `src/analyze.rs` | 566 | `underscore_bindings_distinguish_single_and_multiple_occurrences` | 1 | — |
-| `src/analyze.rs` | 597 | `complexity_counts_control_flow_logical_operators_question_and_match_arms` | 1 | — |
+| `src/analyze.rs` | 530 | `lint_attributes_report_allow_expect_and_cfg_attr` | 1 | — |
+| `src/analyze.rs` | 560 | `underscore_bindings_distinguish_single_and_multiple_occurrences` | 1 | — |
+| `src/analyze.rs` | 591 | `complexity_counts_control_flow_logical_operators_question_and_match_arms` | 1 | — |
+| `src/analyze.rs` | 617 | `complexity_excludes_nested_function_bodies` | 1 | — |
 | `src/config.rs` | 304 | `config_suppression` | 1 | — |
 | `src/config.rs` | 327 | `cargo_manifest_allow_levels_are_hard_blockers` | 1 | — |
 | `src/config.rs` | 355 | `cargo_rustflags_and_cap_lints_are_hard_blockers` | 1 | — |
