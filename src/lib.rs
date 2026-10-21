@@ -4,23 +4,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-mod analyze;
-mod config;
 mod discover;
-mod lexer;
 pub mod mcp;
 pub mod report;
-
-pub const COMPLEXITY_THRESHOLD: usize = 10;
-pub const LARGE_FILE_LINE_THRESHOLD: usize = 500;
 
 #[derive(Debug, Default)]
 pub struct AuditReport {
     pub discovered_source_count: usize,
     pub files: Vec<FileMetric>,
-    pub functions: Vec<FunctionMetric>,
-    pub lint_suppressions: Vec<LintSuppression>,
-    pub underscore_bindings: Vec<UnderscoreBinding>,
     pub warnings: Vec<ScanWarning>,
 }
 
@@ -32,43 +23,9 @@ pub struct FileMetric {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FunctionMetric {
-    pub path: PathBuf,
-    pub name: String,
-    pub line: usize,
-    pub estimated_complexity: usize,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScanWarning {
     pub path: PathBuf,
     pub message: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SuppressionMechanism {
-    RustAllowAttribute,
-    RustExpectAttribute,
-    CargoLintLevel,
-    RustCompilerFlag,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LintSuppression {
-    pub path: PathBuf,
-    pub line: Option<usize>,
-    pub mechanism: SuppressionMechanism,
-    pub lint_names: Vec<String>,
-    pub detail: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UnderscoreBinding {
-    pub path: PathBuf,
-    pub function: String,
-    pub name: String,
-    pub line: usize,
-    pub occurrences_in_function: usize,
 }
 
 #[derive(Debug)]
@@ -89,7 +46,7 @@ impl fmt::Display for AuditError {
             Self::Discovery { path, source } => {
                 write!(
                     formatter,
-                    "could not discover sources under {}: {source}",
+                    "could not discover Rust source files under {}: {source}",
                     path.display()
                 )
             }
@@ -121,28 +78,18 @@ pub fn audit_project(root: &Path) -> Result<AuditReport, AuditError> {
 
     for relative_path in source_paths {
         let absolute_path = root.join(&relative_path);
-        match fs::read_to_string(&absolute_path) {
-            Ok(source) => {
-                let analysis = analyze::analyze_source(&relative_path, &source);
-                report.files.push(analysis.metric);
-                report.functions.extend(analysis.functions);
-                report.lint_suppressions.extend(analysis.lint_suppressions);
-                report
-                    .underscore_bindings
-                    .extend(analysis.underscore_bindings);
-            }
+        match fs::read(&absolute_path) {
+            Ok(source) => report.files.push(FileMetric {
+                path: relative_path,
+                bytes: source.len() as u64,
+                physical_lines: physical_line_count(&source),
+            }),
             Err(error) => report.warnings.push(ScanWarning {
                 path: relative_path,
                 message: error.to_string(),
             }),
         }
     }
-
-    let config_analysis = config::analyze_project_config(root)?;
-    report
-        .lint_suppressions
-        .extend(config_analysis.suppressions);
-    report.warnings.extend(config_analysis.warnings);
 
     Ok(report)
 }
@@ -174,9 +121,9 @@ fn utc_date_from_epoch_days(epoch_days: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
-pub(crate) fn physical_line_count(source: &str) -> usize {
-    let newline_count = source.bytes().filter(|byte| *byte == b'\n').count();
-    if source.is_empty() || source.ends_with('\n') {
+fn physical_line_count(source: &[u8]) -> usize {
+    let newline_count = source.iter().filter(|byte| **byte == b'\n').count();
+    if source.is_empty() || source.last() == Some(&b'\n') {
         newline_count
     } else {
         newline_count + 1
@@ -189,10 +136,11 @@ mod tests {
 
     #[test]
     fn physical_lines_count_newlines_and_final_unterminated_line() {
-        assert_eq!(physical_line_count(""), 0);
-        assert_eq!(physical_line_count("\n"), 1);
-        assert_eq!(physical_line_count("first\nsecond\n"), 2);
-        assert_eq!(physical_line_count("first\nsecond"), 2);
+        assert_eq!(physical_line_count(b""), 0);
+        assert_eq!(physical_line_count(b"\n"), 1);
+        assert_eq!(physical_line_count(b"first\nsecond\n"), 2);
+        assert_eq!(physical_line_count(b"first\nsecond"), 2);
+        assert_eq!(physical_line_count(&[0xff, b'\n', 0xfe]), 2);
     }
 
     #[test]
