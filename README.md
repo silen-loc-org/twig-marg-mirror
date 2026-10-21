@@ -2,11 +2,13 @@
 
 Margaret audits Rust projects for lint suppressions, potentially hidden unused bindings, oversized files, and estimated function complexity. Use the CLI for a one-shot report, or run its MCP server so a coding agent can repeat the audit while fixing findings.
 
+TEST
+
 ## Build and run
 
 Build Margaret:
 
-```sh
+```
 cargo build --release --manifest-path /path/to/marg/Cargo.toml
 ```
 
@@ -14,7 +16,7 @@ Margaret requires Rust 1.88 or newer.
 
 From the root of the Rust project to audit, run the executable with no arguments:
 
-```sh
+```
 /path/to/marg/target/release/marg
 ```
 
@@ -24,7 +26,7 @@ This keeps the original CLI behavior: print a summary and write a detailed repor
 
 Launch Margaret as a local MCP server over stdio:
 
-```sh
+```
 /path/to/marg/target/release/marg mcp
 ```
 
@@ -36,7 +38,7 @@ The `audit_project` tool reruns the audit each time it is called, returns machin
 
 Each run writes:
 
-```text
+```
 docs/reports/report-marge-YYYY-MM-DD.md
 ```
 
